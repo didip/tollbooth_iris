@@ -2,34 +2,36 @@
 
 [Iris](https://github.com/kataras/iris) middleware for rate limiting HTTP requests.
 
+Requires [tollbooth](https://github.com/didip/tollbooth) v9, Iris v12 and Go 1.25 or newer.
 
 ## Five Minutes Tutorial
 
-```
+```go
 package main
 
 import (
-    "time"
-
-    "github.com/didip/tollbooth"
-    "github.com/didip/tollbooth_iris"
-
-    "gopkg.in/kataras/iris.v6"
-    "gopkg.in/kataras/iris.v6/adaptors/httprouter"
+	"github.com/didip/tollbooth/v9"
+	"github.com/didip/tollbooth/v9/limiter"
+	"github.com/didip/tollbooth_iris"
+	"github.com/kataras/iris/v12"
 )
 
 func main() {
-    app := iris.New()
-    app.Adapt( httprouter.New() )
-    
-    // Create a limiter struct.
-    limiter := tollbooth.NewLimiter(1, nil)
+	app := iris.New()
 
-    app.Get("/", tollbooth_iris.LimitHandler(limiter), func(ctx *iris.Context) {
-        ctx.WriteString("Hello, world!")
-    })
+	// Create a limiter that allows 1 request per second.
+	lmt := tollbooth.NewLimiter(1, nil)
 
-    app.Listen(":8080")
+	// Pick how to find the client IP address. Defaults to RemoteAddr.
+	lmt.SetIPLookup(limiter.IPLookup{
+		Name:           "X-Real-IP",
+		IndexFromRight: 0,
+	})
+
+	app.Get("/", tollbooth_iris.LimitHandler(lmt), func(ctx iris.Context) {
+		ctx.WriteString("Hello, world!")
+	})
+
+	app.Listen(":8080")
 }
-
 ```
